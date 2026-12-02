@@ -1,3 +1,4 @@
+
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -15,7 +16,6 @@ const menus = [
   { name: 'Contact', path: '/contact' }
 ]
 
-// Check login status
 const user = ref(
   localStorage.getItem('caterease_user') ||
   sessionStorage.getItem('caterease_user')
@@ -23,12 +23,10 @@ const user = ref(
 
 const isLoggedIn = computed(() => !!user.value)
 
-// Close mobile menu
 const closeMenu = () => {
   isMenuOpen.value = false
 }
 
-// Update login status when changing pages
 watch(
   () => route.fullPath,
   () => {
@@ -40,7 +38,6 @@ watch(
   }
 )
 
-// Logout
 const handleLogout = () => {
   localStorage.removeItem('caterease_user')
   sessionStorage.removeItem('caterease_user')
@@ -53,71 +50,44 @@ const handleLogout = () => {
 </script>
 
 <template>
-  <nav
-    class="sticky top-0 z-50 w-full
-           bg-[#fffaf6] shadow-sm"
-  >
-    <div
-      class="max-w-7xl mx-auto px-6 lg:px-12
-             h-20 flex items-center justify-between"
-    >
+  <nav class="sticky top-0 z-50 w-full bg-[#fffaf6] shadow-sm">
+    <div class="max-w-7xl mx-auto px-6 lg:px-12 h-20 flex items-center justify-between">
 
-      <!-- LOGO -->
-      <RouterLink
-        to="/"
-        @click="closeMenu"
-        class="text-2xl font-bold text-[#a34e25]
-               hover:text-[#803b1b]
-               transition-colors duration-300"
-      >
-        CaterEase.
+      <!-- LOGO CATEREASE -->
+      <RouterLink to="/" class="flex items-center" @click="closeMenu">
+        <img
+          src="/logo.png"
+          alt="Caterease Logo"
+          class="h-16 w-auto object-contain"
+        />
       </RouterLink>
 
       <!-- DESKTOP NAVIGATION -->
       <div class="hidden lg:flex items-center gap-8">
-
         <RouterLink
           v-for="menu in menus"
           :key="menu.path"
           :to="menu.path"
-          class="relative group py-2 font-medium
-                 text-gray-700 hover:text-[#a34e25]
-                 transition-colors duration-300"
+          class="relative group py-2 font-medium text-gray-700 hover:text-[#a34e25] transition-colors duration-300"
           :class="{
-            'text-[#a34e25] font-semibold':
-              route.path === menu.path
+            'text-[#a34e25] font-semibold': route.path === menu.path
           }"
         >
           {{ menu.name }}
 
-          <!-- Hover underline -->
           <span
-            class="absolute bottom-0 left-0 h-0.5
-                   bg-[#a34e25]
-                   transition-all duration-300"
-            :class="
-              route.path === menu.path
-                ? 'w-full'
-                : 'w-0 group-hover:w-full'
-            "
+            class="absolute bottom-0 left-0 h-0.5 bg-[#a34e25] transition-all duration-300"
+            :class="route.path === menu.path ? 'w-full' : 'w-0 group-hover:w-full'"
           ></span>
-
         </RouterLink>
-
       </div>
 
       <!-- DESKTOP LOGIN / LOGOUT -->
       <div class="hidden lg:flex items-center gap-4">
-
         <RouterLink
           v-if="!isLoggedIn"
           to="/login"
-          class="bg-[#a34e25] text-white
-                 px-7 py-3 rounded-full
-                 font-semibold
-                 hover:bg-[#803b1b]
-                 hover:shadow-lg
-                 transition-all duration-300"
+          class="bg-[#a34e25] text-white px-7 py-3 rounded-full font-semibold hover:bg-[#803b1b] hover:shadow-lg transition-all duration-300"
         >
           Sign In
         </RouterLink>
@@ -126,17 +96,10 @@ const handleLogout = () => {
           v-else
           type="button"
           @click="handleLogout"
-          class="border border-[#a34e25]
-                 text-[#a34e25]
-                 px-7 py-3 rounded-full
-                 font-semibold cursor-pointer
-                 hover:bg-[#a34e25]
-                 hover:text-white
-                 transition-all duration-300"
+          class="border border-[#a34e25] text-[#a34e25] px-7 py-3 rounded-full font-semibold cursor-pointer hover:bg-[#a34e25] hover:text-white transition-all duration-300"
         >
           Logout
         </button>
-
       </div>
 
       <!-- HAMBURGER BUTTON -->
@@ -146,14 +109,8 @@ const handleLogout = () => {
         :aria-expanded="isMenuOpen"
         aria-controls="mobile-menu"
         aria-label="Toggle navigation menu"
-        class="lg:hidden p-2 rounded-lg
-               text-[#a34e25]
-               hover:bg-orange-100
-               transition-colors duration-300
-               cursor-pointer"
+        class="lg:hidden p-2 rounded-lg text-[#a34e25] hover:bg-orange-100 transition-colors duration-300 cursor-pointer"
       >
-
-        <!-- Hamburger Icon -->
         <svg
           v-if="!isMenuOpen"
           class="w-7 h-7"
@@ -169,7 +126,6 @@ const handleLogout = () => {
           />
         </svg>
 
-        <!-- Close Icon -->
         <svg
           v-else
           class="w-7 h-7"
@@ -184,70 +140,45 @@ const handleLogout = () => {
             d="M6 18L18 6M6 6l12 12"
           />
         </svg>
-
       </button>
-
     </div>
 
     <!-- MOBILE NAVIGATION -->
     <div
       v-if="isMenuOpen"
       id="mobile-menu"
-      class="lg:hidden bg-[#fffaf6]
-             border-t border-orange-100
-             px-6 py-5 space-y-2 shadow-md"
+      class="lg:hidden bg-[#fffaf6] border-t border-orange-100 px-6 py-5 space-y-2 shadow-md"
     >
-
       <RouterLink
         v-for="menu in menus"
         :key="menu.path"
         :to="menu.path"
         @click="closeMenu"
-        class="block px-4 py-3 rounded-xl
-               font-medium text-gray-700
-               hover:bg-orange-100
-               hover:text-[#a34e25]
-               transition-all duration-300"
+        class="block px-4 py-3 rounded-xl font-medium text-gray-700 hover:bg-orange-100 hover:text-[#a34e25] transition-all duration-300"
         :class="{
-          'bg-orange-100 text-[#a34e25] font-semibold':
-            route.path === menu.path
+          'bg-orange-100 text-[#a34e25] font-semibold': route.path === menu.path
         }"
       >
         {{ menu.name }}
       </RouterLink>
 
-      <!-- Mobile Login -->
       <RouterLink
         v-if="!isLoggedIn"
         to="/login"
         @click="closeMenu"
-        class="block text-center mt-4
-               bg-[#a34e25] text-white
-               px-6 py-3 rounded-full
-               font-semibold
-               hover:bg-[#803b1b]
-               transition-all duration-300"
+        class="block text-center mt-4 bg-[#a34e25] text-white px-6 py-3 rounded-full font-semibold hover:bg-[#803b1b] transition-all duration-300"
       >
         Sign In
       </RouterLink>
 
-      <!-- Mobile Logout -->
       <button
         v-else
         type="button"
         @click="handleLogout"
-        class="w-full mt-4 px-6 py-3
-               rounded-full font-semibold
-               border border-[#a34e25]
-               text-[#a34e25] cursor-pointer
-               hover:bg-[#a34e25]
-               hover:text-white
-               transition-all duration-300"
+        class="w-full mt-4 px-6 py-3 rounded-full font-semibold border border-[#a34e25] text-[#a34e25] cursor-pointer hover:bg-[#a34e25] hover:text-white transition-all duration-300"
       >
         Logout
       </button>
-
     </div>
-
   </nav>
 </template>
