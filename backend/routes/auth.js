@@ -151,4 +151,77 @@ router.get('/me', authenticateToken, (req, res) => {
     })
   }
 })
+
+// UPDATE CUSTOMER PROFILE
+router.put('/me', authenticateToken, (req, res) => {
+  try {
+    const { name, email } = req.body
+
+    if (
+      typeof name !== 'string' ||
+      typeof email !== 'string' ||
+      !name.trim() ||
+      !email.trim()
+    ) {
+      return res.status(400).json({
+        message: 'Nama dan email wajib diisi'
+      })
+    }
+
+    const normalizedName = name.trim()
+    const normalizedEmail = email.trim().toLowerCase()
+
+    // Validasi format email
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+    if (!emailRegex.test(normalizedEmail)) {
+      return res.status(400).json({
+        message: 'Format email tidak valid'
+      })
+    }
+
+    // Cek apakah email sudah digunakan user lain
+    const existingUser = db.prepare(
+      'SELECT id FROM users WHERE email = ? AND id != ?'
+    ).get(normalizedEmail, req.user.id)
+
+    if (existingUser) {
+      return res.status(409).json({
+        message: 'Email sudah digunakan akun lain'
+      })
+    }
+
+    // Update profil berdasarkan ID dari token
+    db.prepare(`
+      UPDATE users
+      SET name = ?, email = ?
+      WHERE id = ?
+    `).run(normalizedName, normalizedEmail, req.user.id)
+
+    const updatedUser = db.prepare(`
+      SELECT id, name, email, created_at
+      FROM users
+      WHERE id = ?
+    `).get(req.user.id)
+
+    if (!updatedUser) {
+      return res.status(404).json({
+        message: 'User tidak ditemukan'
+      })
+    }
+
+    res.json({
+      message: 'Profil berhasil diperbarui',
+      user: updatedUser
+    })
+
+  } catch (error) {
+    console.error('Update profile error:', error)
+
+    res.status(500).json({
+      message: 'Terjadi kesalahan pada server'
+    })
+  }
+})
+
 module.exports = router
