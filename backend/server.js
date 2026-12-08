@@ -6,6 +6,7 @@ require('dotenv').config()
 
 const db = require('./database/database')
 const authRoutes = require('./routes/auth')
+const orderRoutes = require('./routes/orders')
 
 const app = express()
 
@@ -50,6 +51,7 @@ app.get('/api/test-db', (req, res) => {
 })
 
 app.use('/api/auth', authRoutes)
+app.use('/api/orders', orderRoutes)
 
 // Local development
 if (require.main === module) {
