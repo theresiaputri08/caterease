@@ -1,5 +1,6 @@
 <script setup>
 import { useRoute } from 'vue-router'
+
 import Navbar from './components/Navbar.vue'
 import FooterSection from './components/FooterSection.vue'
 
