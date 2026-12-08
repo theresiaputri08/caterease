@@ -1,12 +1,13 @@
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 const route = useRoute()
 const router = useRouter()
 
 const isMenuOpen = ref(false)
+const user = ref(null)
 
 const menus = [
   { name: 'Home', path: '/' },
@@ -16,31 +17,53 @@ const menus = [
   { name: 'Contact', path: '/contact' }
 ]
 
-const user = ref(
-  localStorage.getItem('caterease_user') ||
-  sessionStorage.getItem('caterease_user')
-)
-
 const isLoggedIn = computed(() => !!user.value)
+
+const loadUser = () => {
+  const storedUser =
+    localStorage.getItem('caterease_user') ||
+    sessionStorage.getItem('caterease_user')
+
+  try {
+    user.value = storedUser ? JSON.parse(storedUser) : null
+  } catch {
+    user.value = null
+  }
+}
 
 const closeMenu = () => {
   isMenuOpen.value = false
 }
 
+const handleStorageChange = () => {
+  loadUser()
+}
+
+onMounted(() => {
+  loadUser()
+  window.addEventListener('storage', handleStorageChange)
+  window.addEventListener('focus', loadUser)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('storage', handleStorageChange)
+  window.removeEventListener('focus', loadUser)
+})
+
 watch(
   () => route.fullPath,
   () => {
-    user.value =
-      localStorage.getItem('caterease_user') ||
-      sessionStorage.getItem('caterease_user')
-
+    loadUser()
     closeMenu()
   }
 )
 
 const handleLogout = () => {
   localStorage.removeItem('caterease_user')
+  localStorage.removeItem('caterease_token')
+
   sessionStorage.removeItem('caterease_user')
+  sessionStorage.removeItem('caterease_token')
 
   user.value = null
   closeMenu()
@@ -82,8 +105,9 @@ const handleLogout = () => {
         </RouterLink>
       </div>
 
-      <!-- DESKTOP LOGIN / LOGOUT -->
+      <!-- DESKTOP LOGIN / USER -->
       <div class="hidden lg:flex items-center gap-4">
+
         <RouterLink
           v-if="!isLoggedIn"
           to="/login"
@@ -92,14 +116,20 @@ const handleLogout = () => {
           Sign In
         </RouterLink>
 
-        <button
-          v-else
-          type="button"
-          @click="handleLogout"
-          class="border border-[#a34e25] text-[#a34e25] px-7 py-3 rounded-full font-semibold cursor-pointer hover:bg-[#a34e25] hover:text-white transition-all duration-300"
-        >
-          Logout
-        </button>
+        <template v-else>
+          <span class="text-sm font-semibold text-[#39251b]">
+            Hi, {{ user.name }}
+          </span>
+
+          <button
+            type="button"
+            @click="handleLogout"
+            class="border border-[#a34e25] text-[#a34e25] px-7 py-3 rounded-full font-semibold cursor-pointer hover:bg-[#a34e25] hover:text-white transition-all duration-300"
+          >
+            Logout
+          </button>
+        </template>
+
       </div>
 
       <!-- HAMBURGER BUTTON -->
@@ -141,6 +171,7 @@ const handleLogout = () => {
           />
         </svg>
       </button>
+
     </div>
 
     <!-- MOBILE NAVIGATION -->
@@ -149,6 +180,7 @@ const handleLogout = () => {
       id="mobile-menu"
       class="lg:hidden bg-[#fffaf6] border-t border-orange-100 px-6 py-5 space-y-2 shadow-md"
     >
+
       <RouterLink
         v-for="menu in menus"
         :key="menu.path"
@@ -171,14 +203,20 @@ const handleLogout = () => {
         Sign In
       </RouterLink>
 
-      <button
-        v-else
-        type="button"
-        @click="handleLogout"
-        class="w-full mt-4 px-6 py-3 rounded-full font-semibold border border-[#a34e25] text-[#a34e25] cursor-pointer hover:bg-[#a34e25] hover:text-white transition-all duration-300"
-      >
-        Logout
-      </button>
+      <template v-else>
+        <div class="px-4 py-3 text-sm font-semibold text-[#39251b]">
+          Hi, {{ user.name }}
+        </div>
+
+        <button
+          type="button"
+          @click="handleLogout"
+          class="w-full mt-2 px-6 py-3 rounded-full font-semibold border border-[#a34e25] text-[#a34e25] cursor-pointer hover:bg-[#a34e25] hover:text-white transition-all duration-300"
+        >
+          Logout
+        </button>
+      </template>
+
     </div>
   </nav>
 </template>
