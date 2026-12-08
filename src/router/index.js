@@ -1,3 +1,4 @@
+import ProfileView from '../views/ProfileView.vue'
 import { createRouter, createWebHistory } from 'vue-router'
 
 import HomeView from '../views/HomeView.vue'
@@ -57,6 +58,12 @@ const router = createRouter({
       component: OrderView,
       meta: { requiresAuth: true }
     },
+    {
+  path: '/profile',
+  name: 'profile',
+  component: ProfileView,
+  meta: { requiresAuth: true }
+},
     {
       path: '/:pathMatch(.*)*',
       redirect: '/'

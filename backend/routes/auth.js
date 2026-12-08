@@ -130,7 +130,7 @@ router.post('/login', async (req, res) => {
 router.get('/me', authenticateToken, (req, res) => {
   try {
     const user = db.prepare(
-      'SELECT id, name, email, created_at FROM users WHERE id = ?'
+      'SELECT id, name, email, phone, created_at FROM users WHERE id = ?'
     ).get(req.user.id)
 
     if (!user) {
@@ -148,6 +148,65 @@ router.get('/me', authenticateToken, (req, res) => {
 
     res.status(500).json({
       message: 'Terjadi kesalahan pada server'
+    })
+  }
+})
+// UPDATE PROFILE
+router.put('/profile', authenticateToken, (req, res) => {
+  try {
+    const { name, phone } = req.body || {}
+
+    if (
+      typeof name !== 'string' ||
+      !name.trim() ||
+      name.trim().length > 100
+    ) {
+      return res.status(400).json({
+        message: 'Please enter a valid full name.'
+      })
+    }
+
+    if (
+      typeof phone !== 'string' ||
+      !/^[0-9+\s()-]{0,20}$/.test(phone)
+    ) {
+      return res.status(400).json({
+        message: 'Invalid phone number.'
+      })
+    }
+
+    const result = db.prepare(`
+      UPDATE users
+      SET name = ?, phone = ?
+      WHERE id = ?
+    `).run(
+      name.trim(),
+      phone.trim(),
+      req.user.id
+    )
+
+    if (!result.changes) {
+      return res.status(404).json({
+        message: 'User not found.'
+      })
+    }
+
+    const user = db.prepare(`
+      SELECT id, name, email, phone, created_at
+      FROM users
+      WHERE id = ?
+    `).get(req.user.id)
+
+    res.json({
+      message: 'Profile updated successfully.',
+      user
+    })
+
+  } catch (error) {
+    console.error('Update profile error:', error)
+
+    res.status(500).json({
+      message: 'Unable to update profile.'
     })
   }
 })

@@ -80,11 +80,14 @@ const handleLogin = async () => {
     const redirect = route.query.redirect
 
     router.push(
-      typeof redirect === 'string' &&
-      /^\/order\/[123]$/.test(redirect)
-        ? redirect
-        : '/packages'
-    )
+  typeof redirect === 'string' &&
+  (
+    /^\/order\/[123]$/.test(redirect) ||
+    redirect === '/profile'
+  )
+    ? redirect
+    : '/packages'
+)
 
   } catch (error) {
     console.error('Login error:', error)

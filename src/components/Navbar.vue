@@ -117,9 +117,26 @@ const handleLogout = () => {
         </RouterLink>
 
         <template v-else>
-          <span class="text-sm font-semibold text-[#39251b]">
-            Hi, {{ user.name }}
-          </span>
+          <RouterLink
+  to="/profile"
+  class="flex items-center gap-2 text-sm font-semibold text-[#39251b] hover:text-[#a34e25] transition-colors duration-300"
+>
+  <svg
+    class="w-6 h-6"
+    fill="none"
+    stroke="currentColor"
+    viewBox="0 0 24 24"
+  >
+    <circle cx="12" cy="8" r="4" stroke-width="1.8" />
+    <path
+      d="M4 21v-2a8 8 0 0116 0v2"
+      stroke-width="1.8"
+      stroke-linecap="round"
+    />
+  </svg>
+
+  My Profile
+</RouterLink>
 
           <button
             type="button"
@@ -204,9 +221,13 @@ const handleLogout = () => {
       </RouterLink>
 
       <template v-else>
-        <div class="px-4 py-3 text-sm font-semibold text-[#39251b]">
-          Hi, {{ user.name }}
-        </div>
+        <RouterLink
+  to="/profile"
+  @click="closeMenu"
+  class="block px-4 py-3 rounded-xl font-semibold text-[#39251b] hover:bg-orange-100 hover:text-[#a34e25] transition-all duration-300"
+>
+  My Profile
+</RouterLink>
 
         <button
           type="button"

@@ -1,3 +1,4 @@
+
 <script setup>
 import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
@@ -46,7 +47,7 @@ try {
 
 const fullName = ref(user.name || '')
 const email = ref(user.email || '')
-const phone = ref('')
+const phone = ref(user.phone || '')
 const eventDate = ref('')
 const quantity = ref(20)
 const address = ref('')
@@ -83,6 +84,11 @@ const decreaseQuantity = () => {
 const confirmOrder = () => {
   errorMessage.value = ''
 
+  if (user.id == null) {
+    errorMessage.value = 'Please sign in again before placing an order.'
+    return
+  }
+
   if (
     !fullName.value.trim() ||
     !email.value.trim() ||
@@ -116,6 +122,7 @@ const confirmOrder = () => {
 
   const order = {
     id: orderId.value,
+    customerId: user.id,
     customer: fullName.value,
     email: email.value,
     phone: phone.value,
@@ -161,6 +168,7 @@ const confirmOrder = () => {
 
       <!-- INVALID PACKAGE -->
       <div v-if="!selectedPackage" class="text-center py-20">
+
         <h1 class="text-3xl font-bold text-[#38252c]">
           Package Not Found
         </h1>
@@ -171,6 +179,7 @@ const confirmOrder = () => {
         >
           Back to Packages
         </RouterLink>
+
       </div>
 
       <!-- SUCCESS PAGE -->
@@ -186,7 +195,7 @@ const confirmOrder = () => {
                  flex items-center justify-center
                  text-4xl mb-6"
         >
-          ✓
+          &#10003;
         </div>
 
         <h1 class="text-3xl font-bold text-[#38252c]">
@@ -227,6 +236,16 @@ const confirmOrder = () => {
           Back to Packages
         </RouterLink>
 
+        <RouterLink
+          to="/profile?tab=orders"
+          class="block mt-3 border border-[#74243d]
+                 text-[#74243d] py-4 rounded-xl
+                 font-semibold hover:bg-orange-50
+                 transition-all"
+        >
+          View Order History
+        </RouterLink>
+
       </div>
 
       <!-- ORDER FORM -->
@@ -234,315 +253,339 @@ const confirmOrder = () => {
 
         <RouterLink
           to="/packages"
-          class="text-[#74243d] font-semibold
-                 hover:underline"
+          class="text-[#74243d] font-semibold hover:underline"
         >
-          ← Back to Packages
+          &larr; Back to Packages
         </RouterLink>
 
-        <div class="mt-8 mb-10">
+        <div class="mt-6 mb-10">
 
-          <p class="text-[#b17b57] text-xs font-bold
-                    tracking-[0.25em]">
-            PLACE YOUR ORDER
+          <p class="text-sm font-semibold tracking-widest text-[#74243d]">
+            CATERING ORDER
           </p>
 
-          <h1 class="text-4xl lg:text-5xl font-bold
-                     text-[#38252c] mt-4">
-            Let's plan your delicious moment.
+          <h1 class="text-3xl sm:text-4xl font-bold text-[#38252c] mt-3">
+            Complete Your Order
           </h1>
 
-          <p class="text-[#756a6c] mt-4">
-            Complete your catering order details below.
+          <p class="text-[#756a6c] mt-3">
+            Fill in your details to place your catering order.
           </p>
 
         </div>
 
-        <form
-          @submit.prevent="confirmOrder"
-          class="grid grid-cols-1 lg:grid-cols-3
-                 gap-8 items-start"
-        >
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
 
-          <!-- CUSTOMER DETAILS -->
-          <div class="lg:col-span-2 bg-white
-                      rounded-3xl p-6 md:p-8
-                      shadow-sm space-y-6">
+          <!-- CUSTOMER INFORMATION -->
+          <div
+            class="lg:col-span-2 bg-white rounded-3xl
+                   shadow-sm border border-orange-100 p-6 sm:p-8"
+          >
 
-            <h2 class="text-2xl font-bold text-[#38252c]">
-              Order Details
+            <h2 class="text-2xl font-bold text-[#38252c] mb-6">
+              Customer Information
             </h2>
 
-            <!-- SELECTED PACKAGE -->
-            <div class="bg-[#fff5ec] rounded-2xl p-5">
-
-              <p class="text-sm text-[#756a6c]">
-                Selected Package
-              </p>
-
-              <h3 class="text-xl font-bold text-[#74243d] mt-2">
-                {{ selectedPackage.name }}
-              </h3>
-
-              <p class="text-sm text-[#756a6c] mt-2">
-                {{ selectedPackage.description }}
-              </p>
-
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <form
+              id="order-form"
+              @submit.prevent="confirmOrder"
+              class="space-y-6"
+            >
 
               <!-- FULL NAME -->
               <div>
 
-                <label for="fullName"
-                       class="block font-semibold mb-2">
-                  Full Name
+                <label
+                  for="full-name"
+                  class="block text-sm font-semibold text-gray-700 mb-2"
+                >
+                  Full Name *
                 </label>
 
                 <input
-                  id="fullName"
+                  id="full-name"
                   v-model.trim="fullName"
                   type="text"
-                  required
                   placeholder="Enter your full name"
+                  required
                   class="w-full border border-gray-200
-                         rounded-xl px-4 py-3
-                         outline-none focus:border-[#74243d]"
+                         rounded-xl px-4 py-3 outline-none
+                         focus:border-[#74243d]"
                 />
 
               </div>
 
-              <!-- EMAIL -->
-              <div>
+              <!-- EMAIL AND PHONE -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
 
-                <label for="email"
-                       class="block font-semibold mb-2">
-                  Email Address
-                </label>
+                <div>
 
-                <input
-                  id="email"
-                  v-model.trim="email"
-                  type="email"
-                  required
-                  placeholder="Enter your email"
-                  class="w-full border border-gray-200
-                         rounded-xl px-4 py-3
-                         outline-none focus:border-[#74243d]"
-                />
+                  <label
+                    for="order-email"
+                    class="block text-sm font-semibold text-gray-700 mb-2"
+                  >
+                    Email Address *
+                  </label>
 
-              </div>
+                  <input
+                    id="order-email"
+                    v-model.trim="email"
+                    type="email"
+                    placeholder="Enter your email"
+                    required
+                    class="w-full border border-gray-200
+                           rounded-xl px-4 py-3 outline-none
+                           focus:border-[#74243d]"
+                  />
 
-              <!-- PHONE -->
-              <div>
+                </div>
 
-                <label for="phone"
-                       class="block font-semibold mb-2">
-                  Phone Number
-                </label>
+                <div>
 
-                <input
-                  id="phone"
-                  v-model.trim="phone"
-                  type="tel"
-                  required
-                  placeholder="08xxxxxxxxxx"
-                  class="w-full border border-gray-200
-                         rounded-xl px-4 py-3
-                         outline-none focus:border-[#74243d]"
-                />
+                  <label
+                    for="order-phone"
+                    class="block text-sm font-semibold text-gray-700 mb-2"
+                  >
+                    Phone Number *
+                  </label>
+
+                  <input
+                    id="order-phone"
+                    v-model.trim="phone"
+                    type="tel"
+                    placeholder="Enter your phone number"
+                    required
+                    class="w-full border border-gray-200
+                           rounded-xl px-4 py-3 outline-none
+                           focus:border-[#74243d]"
+                  />
+
+                </div>
 
               </div>
 
               <!-- EVENT DATE -->
               <div>
 
-                <label for="eventDate"
-                       class="block font-semibold mb-2">
-                  Event Date
+                <label
+                  for="event-date"
+                  class="block text-sm font-semibold text-gray-700 mb-2"
+                >
+                  Event Date *
                 </label>
 
                 <input
-                  id="eventDate"
+                  id="event-date"
                   v-model="eventDate"
                   type="date"
                   :min="today"
                   required
                   class="w-full border border-gray-200
-                         rounded-xl px-4 py-3
-                         outline-none focus:border-[#74243d]"
+                         rounded-xl px-4 py-3 outline-none
+                         focus:border-[#74243d]"
                 />
 
               </div>
 
-            </div>
+              <!-- QUANTITY -->
+              <div>
 
-            <!-- QUANTITY -->
-            <div>
-
-              <label for="quantity"
-                     class="block font-semibold mb-3">
-                Number of Portions
-              </label>
-
-              <div class="flex items-center gap-4">
-
-                <button
-                  type="button"
-                  @click="decreaseQuantity"
-                  class="w-12 h-12 rounded-xl
-                         bg-[#fff5ec] text-[#74243d]
-                         text-2xl hover:bg-[#f3d8d0]
-                         transition cursor-pointer"
+                <label
+                  for="quantity"
+                  class="block text-sm font-semibold text-gray-700 mb-2"
                 >
-                  −
-                </button>
+                  Quantity *
+                </label>
 
-                <input
-                  id="quantity"
-                  v-model.number="quantity"
-                  type="number"
-                  min="1"
-                  step="1"
+                <div class="flex items-center gap-3">
+
+                  <button
+                    type="button"
+                    @click="decreaseQuantity"
+                    class="w-12 h-12 border border-gray-200
+                           rounded-xl text-xl font-bold
+                           hover:bg-orange-50 cursor-pointer"
+                  >
+                    -
+                  </button>
+
+                  <input
+                    id="quantity"
+                    v-model.number="quantity"
+                    type="number"
+                    min="1"
+                    step="1"
+                    required
+                    class="w-24 h-12 border border-gray-200
+                           rounded-xl text-center outline-none
+                           focus:border-[#74243d]"
+                  />
+
+                  <button
+                    type="button"
+                    @click="increaseQuantity"
+                    class="w-12 h-12 bg-[#74243d]
+                           text-white rounded-xl text-xl
+                           font-bold hover:bg-[#55182d]
+                           cursor-pointer"
+                  >
+                    +
+                  </button>
+
+                  <span class="text-sm text-gray-500">
+                    portions
+                  </span>
+
+                </div>
+
+              </div>
+
+              <!-- DELIVERY ADDRESS -->
+              <div>
+
+                <label
+                  for="address"
+                  class="block text-sm font-semibold text-gray-700 mb-2"
+                >
+                  Delivery Address *
+                </label>
+
+                <textarea
+                  id="address"
+                  v-model.trim="address"
+                  rows="4"
+                  placeholder="Enter your complete delivery address"
                   required
-                  class="w-24 border border-gray-200
-                         rounded-xl text-center py-3"
-                />
-
-                <button
-                  type="button"
-                  @click="increaseQuantity"
-                  class="w-12 h-12 rounded-xl
-                         bg-[#fff5ec] text-[#74243d]
-                         text-2xl hover:bg-[#f3d8d0]
-                         transition cursor-pointer"
-                >
-                  +
-                </button>
+                  class="w-full border border-gray-200
+                         rounded-xl px-4 py-3 outline-none
+                         focus:border-[#74243d] resize-none"
+                ></textarea>
 
               </div>
 
-            </div>
+              <!-- ADDITIONAL NOTES -->
+              <div>
 
-            <!-- ADDRESS -->
-            <div>
+                <label
+                  for="notes"
+                  class="block text-sm font-semibold text-gray-700 mb-2"
+                >
+                  Additional Notes
+                </label>
 
-              <label for="address"
-                     class="block font-semibold mb-2">
-                Delivery Address
-              </label>
+                <textarea
+                  id="notes"
+                  v-model="notes"
+                  rows="3"
+                  placeholder="Any special requests?"
+                  class="w-full border border-gray-200
+                         rounded-xl px-4 py-3 outline-none
+                         focus:border-[#74243d] resize-none"
+                ></textarea>
 
-              <textarea
-                id="address"
-                v-model.trim="address"
-                rows="4"
-                required
-                placeholder="Enter your complete delivery address"
-                class="w-full border border-gray-200
-                       rounded-xl p-4 outline-none
-                       focus:border-[#74243d]"
-              ></textarea>
+              </div>
 
-            </div>
+              <!-- ERROR MESSAGE -->
+              <div
+                v-if="errorMessage"
+                role="alert"
+                class="bg-red-50 text-red-600
+                       p-4 rounded-xl text-sm"
+              >
+                {{ errorMessage }}
+              </div>
 
-            <!-- NOTES -->
-            <div>
-
-              <label for="notes"
-                     class="block font-semibold mb-2">
-                Additional Notes (Optional)
-              </label>
-
-              <textarea
-                id="notes"
-                v-model="notes"
-                rows="3"
-                placeholder="Special requests or food preferences"
-                class="w-full border border-gray-200
-                       rounded-xl p-4 outline-none
-                       focus:border-[#74243d]"
-              ></textarea>
-
-            </div>
+            </form>
 
           </div>
 
           <!-- ORDER SUMMARY -->
-          <div class="bg-white rounded-3xl p-6
-                      shadow-lg lg:sticky lg:top-28">
+          <aside
+            class="bg-white rounded-3xl shadow-sm
+                   border border-orange-100 p-6
+                   self-start lg:sticky lg:top-28"
+          >
 
-            <h2 class="text-2xl font-bold
-                       text-[#38252c] mb-6">
+            <h2 class="text-xl font-bold text-[#38252c] mb-6">
               Order Summary
             </h2>
 
             <img
               :src="selectedPackage.image"
               :alt="selectedPackage.name"
-              class="w-full h-48 object-cover
-                     rounded-2xl mb-5"
+              class="w-full h-48 object-cover rounded-2xl"
             />
 
-            <h3 class="text-xl font-bold text-[#38252c]">
+            <h3 class="text-xl font-bold text-[#38252c] mt-5">
               {{ selectedPackage.name }}
             </h3>
 
-            <div class="space-y-4 mt-6 text-[#756a6c]">
+            <p class="text-sm text-gray-500 mt-2">
+              {{ selectedPackage.description }}
+            </p>
 
-              <div class="flex justify-between gap-3">
-                <span>Price / portion</span>
-                <span>
+            <div class="border-t border-gray-100 mt-6 pt-5 space-y-4">
+
+              <div class="flex justify-between gap-3 text-sm">
+
+                <span class="text-gray-500">
+                  Price per portion
+                </span>
+
+                <span class="font-semibold">
                   {{ formatPrice(selectedPackage.price) }}
                 </span>
+
               </div>
 
-              <div class="flex justify-between gap-3">
-                <span>Quantity</span>
-                <span>{{ quantity }} portions</span>
+              <div class="flex justify-between text-sm">
+
+                <span class="text-gray-500">
+                  Quantity
+                </span>
+
+                <span class="font-semibold">
+                  {{ quantity }}
+                </span>
+
               </div>
 
-            </div>
+              <div class="border-t border-gray-100 pt-5">
 
-            <hr class="border-gray-200 my-6" />
+                <div class="flex justify-between items-center gap-3">
 
-            <p class="text-sm text-[#756a6c]">
-              Total Amount
-            </p>
+                  <span class="font-semibold text-[#38252c]">
+                    Total Price
+                  </span>
 
-            <p class="text-3xl font-bold
-                      text-[#74243d] mt-2">
-              {{ formatPrice(totalPrice) }}
-            </p>
+                  <span class="text-xl font-bold text-[#74243d]">
+                    {{ formatPrice(totalPrice) }}
+                  </span>
 
-            <div
-              v-if="errorMessage"
-              role="alert"
-              class="bg-red-50 text-red-600
-                     rounded-xl p-3 mt-4 text-sm"
-            >
-              {{ errorMessage }}
+                </div>
+
+              </div>
+
             </div>
 
             <button
               type="submit"
-              class="w-full bg-[#74243d] text-white
-                     rounded-xl py-4 font-semibold mt-6
-                     hover:bg-[#55182d] hover:shadow-lg
-                     transition-all duration-300
-                     cursor-pointer"
+              form="order-form"
+              class="w-full mt-6 bg-[#74243d]
+                     text-white py-4 rounded-xl
+                     font-semibold hover:bg-[#55182d]
+                     transition-all cursor-pointer"
             >
               Confirm Order
             </button>
 
-            <p class="text-xs text-gray-400
-                      text-center mt-4">
-              This is a demo order. No payment is processed.
+            <p class="text-xs text-gray-400 text-center mt-4">
+              This is a demo order. No payment is required.
             </p>
 
-          </div>
+          </aside>
 
-        </form>
+        </div>
 
       </div>
 

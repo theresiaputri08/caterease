@@ -1,9 +1,6 @@
-
 const Database = require('better-sqlite3')
 const path = require('path')
 
-// Vercel menggunakan penyimpanan sementara /tmp
-// Local menggunakan folder database
 const dbPath = process.env.VERCEL
   ? path.join('/tmp', 'caterease.db')
   : path.join(__dirname, 'caterease.db')
@@ -18,9 +15,20 @@ db.exec(`
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
     password TEXT NOT NULL,
+    phone TEXT DEFAULT '',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   )
 `)
+
+const columns = db.prepare(
+  'PRAGMA table_info(users)'
+).all()
+
+if (!columns.some(column => column.name === 'phone')) {
+  db.exec(
+    "ALTER TABLE users ADD COLUMN phone TEXT DEFAULT ''"
+  )
+}
 
 console.log('Database Caterease berhasil terhubung!')
 
