@@ -27,3 +27,7 @@ node_modules/
 backend/node_modules/
 backend/.env
 backend/database/caterease.db
+
+.vscode/
+
+.vscode/
