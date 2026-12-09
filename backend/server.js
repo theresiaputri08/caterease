@@ -29,21 +29,37 @@ app.use(cors({
 
 app.use(express.json())
 
+// Initialize database before handling API requests
+app.use(async (req, res, next) => {
+  try {
+    await db.initDb()
+    next()
+  } catch (error) {
+    console.error('Database initialization error:', error)
+
+    res.status(500).json({
+      message: 'Database connection failed'
+    })
+  }
+})
+
 app.get('/', (req, res) => {
   res.json({
     message: 'Caterease Authentication API is running!'
   })
 })
 
-app.get('/api/test-db', (req, res) => {
+app.get('/api/test-db', async (req, res) => {
   try {
-    const result = db.prepare('SELECT 1 AS status').get()
+    const result = await db.execute('SELECT 1 AS status')
 
     res.json({
       message: 'Database connected successfully!',
-      database: result.status === 1
+      database: Number(result.rows[0].status) === 1
     })
   } catch (error) {
+    console.error(error)
+
     res.status(500).json({
       message: 'Database connection failed'
     })
@@ -62,5 +78,4 @@ if (require.main === module) {
   })
 }
 
-// Vercel
 module.exports = app
