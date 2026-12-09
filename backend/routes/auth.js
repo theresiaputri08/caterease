@@ -1,4 +1,3 @@
-
 const express = require('express')
 const bcrypt = require('bcryptjs')
 const db = require('../database/database')
@@ -9,10 +8,16 @@ const authenticateToken = require('../middleware/authMiddleware')
 // REGISTER
 router.post('/register', async (req, res) => {
   try {
-    const { name, email, password } = req.body
+    const { name, email, password } = req.body || {}
 
-    // Validasi input
-    if (!name || !email || !password) {
+    if (
+      typeof name !== 'string' ||
+      typeof email !== 'string' ||
+      typeof password !== 'string' ||
+      !name.trim() ||
+      !email.trim() ||
+      !password
+    ) {
       return res.status(400).json({
         message: 'Semua field wajib diisi'
       })
@@ -26,7 +31,6 @@ router.post('/register', async (req, res) => {
 
     const normalizedEmail = email.trim().toLowerCase()
 
-    // Cek email
     const existingUser = db.prepare(
       'SELECT id FROM users WHERE email = ?'
     ).get(normalizedEmail)
@@ -37,21 +41,24 @@ router.post('/register', async (req, res) => {
       })
     }
 
-    // Hash password
     const hashedPassword = await bcrypt.hash(password, 12)
 
-    // Simpan user
     const result = db.prepare(`
       INSERT INTO users (name, email, password)
       VALUES (?, ?, ?)
-    `).run(name.trim(), normalizedEmail, hashedPassword)
+    `).run(
+      name.trim(),
+      normalizedEmail,
+      hashedPassword
+    )
 
     res.status(201).json({
       message: 'Registrasi berhasil',
       user: {
         id: result.lastInsertRowid,
         name: name.trim(),
-        email: normalizedEmail
+        email: normalizedEmail,
+        phone: ''
       }
     })
 
@@ -63,10 +70,11 @@ router.post('/register', async (req, res) => {
     })
   }
 })
+
 // LOGIN
 router.post('/login', async (req, res) => {
   try {
-    const { email, password } = req.body
+    const { email, password } = req.body || {}
 
     if (
       typeof email !== 'string' ||
@@ -114,7 +122,8 @@ router.post('/login', async (req, res) => {
       user: {
         id: user.id,
         name: user.name,
-        email: user.email
+        email: user.email,
+        phone: user.phone || ''
       }
     })
 
@@ -126,12 +135,15 @@ router.post('/login', async (req, res) => {
     })
   }
 })
+
 // GET CURRENT USER
 router.get('/me', authenticateToken, (req, res) => {
   try {
-    const user = db.prepare(
-      'SELECT id, name, email, phone, created_at FROM users WHERE id = ?'
-    ).get(req.user.id)
+    const user = db.prepare(`
+      SELECT id, name, email, phone, created_at
+      FROM users
+      WHERE id = ?
+    `).get(req.user.id)
 
     if (!user) {
       return res.status(404).json({
@@ -143,6 +155,7 @@ router.get('/me', authenticateToken, (req, res) => {
       message: 'User berhasil ditemukan',
       user
     })
+
   } catch (error) {
     console.error('Get user error:', error)
 
@@ -151,7 +164,8 @@ router.get('/me', authenticateToken, (req, res) => {
     })
   }
 })
-// UPDATE PROFILE
+
+// UPDATE PROFILE - NAME & PHONE
 router.put('/profile', authenticateToken, (req, res) => {
   try {
     const { name, phone } = req.body || {}
@@ -210,4 +224,80 @@ router.put('/profile', authenticateToken, (req, res) => {
     })
   }
 })
+
+// UPDATE CUSTOMER PROFILE - NAME & EMAIL
+router.put('/me', authenticateToken, (req, res) => {
+  try {
+    const { name, email } = req.body || {}
+
+    if (
+      typeof name !== 'string' ||
+      typeof email !== 'string' ||
+      !name.trim() ||
+      !email.trim()
+    ) {
+      return res.status(400).json({
+        message: 'Nama dan email wajib diisi'
+      })
+    }
+
+    const normalizedName = name.trim()
+    const normalizedEmail = email.trim().toLowerCase()
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+    if (!emailRegex.test(normalizedEmail)) {
+      return res.status(400).json({
+        message: 'Format email tidak valid'
+      })
+    }
+
+    const existingUser = db.prepare(`
+      SELECT id
+      FROM users
+      WHERE email = ? AND id != ?
+    `).get(normalizedEmail, req.user.id)
+
+    if (existingUser) {
+      return res.status(409).json({
+        message: 'Email sudah digunakan akun lain'
+      })
+    }
+
+    db.prepare(`
+      UPDATE users
+      SET name = ?, email = ?
+      WHERE id = ?
+    `).run(
+      normalizedName,
+      normalizedEmail,
+      req.user.id
+    )
+
+    const updatedUser = db.prepare(`
+      SELECT id, name, email, phone, created_at
+      FROM users
+      WHERE id = ?
+    `).get(req.user.id)
+
+    if (!updatedUser) {
+      return res.status(404).json({
+        message: 'User tidak ditemukan'
+      })
+    }
+
+    res.json({
+      message: 'Profil berhasil diperbarui',
+      user: updatedUser
+    })
+
+  } catch (error) {
+    console.error('Update profile error:', error)
+
+    res.status(500).json({
+      message: 'Terjadi kesalahan pada server'
+    })
+  }
+})
+
 module.exports = router
