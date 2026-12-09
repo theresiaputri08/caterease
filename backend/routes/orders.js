@@ -5,7 +5,6 @@ const authenticateToken = require('../middleware/authMiddleware')
 
 const router = express.Router()
 
-// Daftar paket dan harga resmi
 const packages = {
   'Daily Meals': 25000,
   'Event Catering': 35000,
@@ -13,7 +12,7 @@ const packages = {
 }
 
 // CREATE ORDER
-router.post('/', authenticateToken, (req, res) => {
+router.post('/', authenticateToken, async (req, res) => {
   try {
     const {
       customer,
@@ -24,23 +23,20 @@ router.post('/', authenticateToken, (req, res) => {
       eventDate,
       address,
       notes
-    } = req.body
+    } = req.body || {}
 
-    // Validasi input wajib
     if (
-      !customer?.trim() ||
-      !email?.trim() ||
-      !phone?.trim() ||
-      !packageName ||
-      !eventDate ||
-      !address?.trim()
+      typeof customer !== 'string' || !customer.trim() ||
+      typeof email !== 'string' || !email.trim() ||
+      typeof phone !== 'string' || !phone.trim() ||
+      !packageName || !eventDate ||
+      typeof address !== 'string' || !address.trim()
     ) {
       return res.status(400).json({
         message: 'Semua data wajib harus diisi'
       })
     }
 
-    // Validasi paket
     const price = packages[packageName]
 
     if (!price) {
@@ -49,14 +45,12 @@ router.post('/', authenticateToken, (req, res) => {
       })
     }
 
-    // Validasi jumlah pesanan
     if (!Number.isInteger(quantity) || quantity < 1) {
       return res.status(400).json({
         message: 'Jumlah pesanan tidak valid'
       })
     }
 
-    // Validasi tanggal acara
     if (
       typeof eventDate !== 'string' ||
       !/^\d{4}-\d{2}-\d{2}$/.test(eventDate) ||
@@ -71,46 +65,39 @@ router.post('/', authenticateToken, (req, res) => {
     const total = price * quantity
     const orderCode = `CE-${Date.now()}-${req.user.id}`
 
-    const result = db.prepare(`
-      INSERT INTO orders (
-        order_code,
-        user_id,
-        customer_name,
-        email,
-        phone,
-        package_name,
+    const result = await db.execute({
+      sql: `
+        INSERT INTO orders (
+          order_code, user_id, customer_name,
+          email, phone, package_name, price,
+          quantity, total, event_date, address, notes
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+      args: [
+        orderCode,
+        req.user.id,
+        customer.trim(),
+        email.trim().toLowerCase(),
+        phone.trim(),
+        packageName,
         price,
         quantity,
         total,
-        event_date,
-        address,
-        notes
-      )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      orderCode,
-      req.user.id,
-      customer.trim(),
-      email.trim().toLowerCase(),
-      phone.trim(),
-      packageName,
-      price,
-      quantity,
-      total,
-      eventDate,
-      address.trim(),
-      typeof notes === 'string' ? notes.trim() : ''
-    )
+        eventDate,
+        address.trim(),
+        typeof notes === 'string' ? notes.trim() : ''
+      ]
+    })
 
-    const order = db.prepare(`
-      SELECT *
-      FROM orders
-      WHERE id = ?
-    `).get(result.lastInsertRowid)
+    const order = await db.execute({
+      sql: 'SELECT * FROM orders WHERE id = ?',
+      args: [result.lastInsertRowid]
+    })
 
     return res.status(201).json({
       message: 'Pesanan berhasil dibuat',
-      order
+      order: order.rows[0]
     })
 
   } catch (error) {
@@ -123,18 +110,20 @@ router.post('/', authenticateToken, (req, res) => {
 })
 
 // GET CUSTOMER ORDERS
-router.get('/', authenticateToken, (req, res) => {
+router.get('/', authenticateToken, async (req, res) => {
   try {
-    const orders = db.prepare(`
-      SELECT *
-      FROM orders
-      WHERE user_id = ?
-      ORDER BY created_at DESC
-    `).all(req.user.id)
+    const result = await db.execute({
+      sql: `
+        SELECT * FROM orders
+        WHERE user_id = ?
+        ORDER BY created_at DESC
+      `,
+      args: [req.user.id]
+    })
 
     return res.json({
       message: 'Data pesanan berhasil diambil',
-      orders
+      orders: result.rows
     })
 
   } catch (error) {
@@ -147,15 +136,17 @@ router.get('/', authenticateToken, (req, res) => {
 })
 
 // GET ORDER DETAIL
-router.get('/:id', authenticateToken, (req, res) => {
+router.get('/:id', authenticateToken, async (req, res) => {
   try {
-    const order = db.prepare(`
-      SELECT *
-      FROM orders
-      WHERE id = ? AND user_id = ?
-    `).get(req.params.id, req.user.id)
+    const result = await db.execute({
+      sql: `
+        SELECT * FROM orders
+        WHERE id = ? AND user_id = ?
+      `,
+      args: [req.params.id, req.user.id]
+    })
 
-    if (!order) {
+    if (result.rows.length === 0) {
       return res.status(404).json({
         message: 'Pesanan tidak ditemukan'
       })
@@ -163,7 +154,7 @@ router.get('/:id', authenticateToken, (req, res) => {
 
     return res.json({
       message: 'Detail pesanan berhasil diambil',
-      order
+      order: result.rows[0]
     })
 
   } catch (error) {

@@ -1,3 +1,4 @@
+
 const express = require('express')
 const bcrypt = require('bcryptjs')
 const db = require('../database/database')
@@ -31,11 +32,12 @@ router.post('/register', async (req, res) => {
 
     const normalizedEmail = email.trim().toLowerCase()
 
-    const existingUser = db.prepare(
-      'SELECT id FROM users WHERE email = ?'
-    ).get(normalizedEmail)
+    const existingUser = await db.execute({
+      sql: 'SELECT id FROM users WHERE email = ?',
+      args: [normalizedEmail]
+    })
 
-    if (existingUser) {
+    if (existingUser.rows.length > 0) {
       return res.status(409).json({
         message: 'Email sudah terdaftar'
       })
@@ -43,19 +45,22 @@ router.post('/register', async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(password, 12)
 
-    const result = db.prepare(`
-      INSERT INTO users (name, email, password)
-      VALUES (?, ?, ?)
-    `).run(
-      name.trim(),
-      normalizedEmail,
-      hashedPassword
-    )
+    const result = await db.execute({
+      sql: `
+        INSERT INTO users (name, email, password)
+        VALUES (?, ?, ?)
+      `,
+      args: [
+        name.trim(),
+        normalizedEmail,
+        hashedPassword
+      ]
+    })
 
     res.status(201).json({
       message: 'Registrasi berhasil',
       user: {
-        id: result.lastInsertRowid,
+        id: Number(result.lastInsertRowid),
         name: name.trim(),
         email: normalizedEmail,
         phone: ''
@@ -89,9 +94,12 @@ router.post('/login', async (req, res) => {
 
     const normalizedEmail = email.trim().toLowerCase()
 
-    const user = db.prepare(
-      'SELECT * FROM users WHERE email = ?'
-    ).get(normalizedEmail)
+    const result = await db.execute({
+      sql: 'SELECT * FROM users WHERE email = ?',
+      args: [normalizedEmail]
+    })
+
+    const user = result.rows[0]
 
     if (!user) {
       return res.status(401).json({
@@ -111,7 +119,10 @@ router.post('/login', async (req, res) => {
     }
 
     const token = jwt.sign(
-      { id: user.id, email: user.email },
+      {
+        id: Number(user.id),
+        email: user.email
+      },
       process.env.JWT_SECRET,
       { expiresIn: '1h' }
     )
@@ -120,7 +131,7 @@ router.post('/login', async (req, res) => {
       message: 'Login berhasil',
       token,
       user: {
-        id: user.id,
+        id: Number(user.id),
         name: user.name,
         email: user.email,
         phone: user.phone || ''
@@ -137,13 +148,18 @@ router.post('/login', async (req, res) => {
 })
 
 // GET CURRENT USER
-router.get('/me', authenticateToken, (req, res) => {
+router.get('/me', authenticateToken, async (req, res) => {
   try {
-    const user = db.prepare(`
-      SELECT id, name, email, phone, created_at
-      FROM users
-      WHERE id = ?
-    `).get(req.user.id)
+    const result = await db.execute({
+      sql: `
+        SELECT id, name, email, phone, created_at
+        FROM users
+        WHERE id = ?
+      `,
+      args: [req.user.id]
+    })
+
+    const user = result.rows[0]
 
     if (!user) {
       return res.status(404).json({
@@ -166,7 +182,7 @@ router.get('/me', authenticateToken, (req, res) => {
 })
 
 // UPDATE PROFILE - NAME & PHONE
-router.put('/profile', authenticateToken, (req, res) => {
+router.put('/profile', authenticateToken, async (req, res) => {
   try {
     const { name, phone } = req.body || {}
 
@@ -189,27 +205,35 @@ router.put('/profile', authenticateToken, (req, res) => {
       })
     }
 
-    const result = db.prepare(`
-      UPDATE users
-      SET name = ?, phone = ?
-      WHERE id = ?
-    `).run(
-      name.trim(),
-      phone.trim(),
-      req.user.id
-    )
+    await db.execute({
+      sql: `
+        UPDATE users
+        SET name = ?, phone = ?
+        WHERE id = ?
+      `,
+      args: [
+        name.trim(),
+        phone.trim(),
+        req.user.id
+      ]
+    })
 
-    if (!result.changes) {
+    const result = await db.execute({
+      sql: `
+        SELECT id, name, email, phone, created_at
+        FROM users
+        WHERE id = ?
+      `,
+      args: [req.user.id]
+    })
+
+    const user = result.rows[0]
+
+    if (!user) {
       return res.status(404).json({
         message: 'User not found.'
       })
     }
-
-    const user = db.prepare(`
-      SELECT id, name, email, phone, created_at
-      FROM users
-      WHERE id = ?
-    `).get(req.user.id)
 
     res.json({
       message: 'Profile updated successfully.',
@@ -226,7 +250,7 @@ router.put('/profile', authenticateToken, (req, res) => {
 })
 
 // UPDATE CUSTOMER PROFILE - NAME & EMAIL
-router.put('/me', authenticateToken, (req, res) => {
+router.put('/me', authenticateToken, async (req, res) => {
   try {
     const { name, email } = req.body || {}
 
@@ -252,33 +276,43 @@ router.put('/me', authenticateToken, (req, res) => {
       })
     }
 
-    const existingUser = db.prepare(`
-      SELECT id
-      FROM users
-      WHERE email = ? AND id != ?
-    `).get(normalizedEmail, req.user.id)
+    const existingUser = await db.execute({
+      sql: `
+        SELECT id FROM users
+        WHERE email = ? AND id != ?
+      `,
+      args: [normalizedEmail, req.user.id]
+    })
 
-    if (existingUser) {
+    if (existingUser.rows.length > 0) {
       return res.status(409).json({
         message: 'Email sudah digunakan akun lain'
       })
     }
 
-    db.prepare(`
-      UPDATE users
-      SET name = ?, email = ?
-      WHERE id = ?
-    `).run(
-      normalizedName,
-      normalizedEmail,
-      req.user.id
-    )
+    await db.execute({
+      sql: `
+        UPDATE users
+        SET name = ?, email = ?
+        WHERE id = ?
+      `,
+      args: [
+        normalizedName,
+        normalizedEmail,
+        req.user.id
+      ]
+    })
 
-    const updatedUser = db.prepare(`
-      SELECT id, name, email, phone, created_at
-      FROM users
-      WHERE id = ?
-    `).get(req.user.id)
+    const result = await db.execute({
+      sql: `
+        SELECT id, name, email, phone, created_at
+        FROM users
+        WHERE id = ?
+      `,
+      args: [req.user.id]
+    })
+
+    const updatedUser = result.rows[0]
 
     if (!updatedUser) {
       return res.status(404).json({
