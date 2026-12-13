@@ -1,18 +1,20 @@
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import OrderHistory from '../components/OrderHistory.vue'
 
 const router = useRouter()
 const route = useRoute()
 
-const API_URL = import.meta.env.VITE_API_URL ||
+const API_URL = (
+  import.meta.env.VITE_API_URL ||
   'https://caterease-backend.vercel.app'
+).replace(/\/+$/, '')
 
 const user = ref(null)
 const name = ref('')
 const phone = ref('')
-const orders = ref([])
 
 const isLoading = ref(true)
 const isEditing = ref(false)
@@ -25,6 +27,7 @@ const activeTab = ref(
 const errorMessage = ref('')
 const successMessage = ref('')
 
+// CUSTOMER INITIALS
 const initials = computed(() =>
   (user.value?.name || 'Customer')
     .split(' ')
@@ -34,45 +37,41 @@ const initials = computed(() =>
     .join('')
 )
 
+// GET AUTHENTICATION TOKEN
 const getToken = () =>
   localStorage.getItem('caterease_token') ||
   sessionStorage.getItem('caterease_token')
 
+// LOGOUT
 const handleLogout = () => {
   localStorage.removeItem('caterease_user')
   localStorage.removeItem('caterease_token')
+
   sessionStorage.removeItem('caterease_user')
   sessionStorage.removeItem('caterease_token')
+
+  window.dispatchEvent(new Event('storage'))
 
   router.push('/login')
 }
 
-const loadOrders = () => {
-  try {
-    const savedOrders = JSON.parse(
-      localStorage.getItem('caterease_orders') || '[]'
-    )
-
-    orders.value = savedOrders
-      .filter(order =>
-        order.customerId != null &&
-        user.value?.id != null &&
-        String(order.customerId) === String(user.value.id)
-      )
-      .reverse()
-
-  } catch {
-    orders.value = []
-  }
-}
-
+// LOAD CUSTOMER PROFILE
 const loadProfile = async () => {
   const token = getToken()
 
   if (!token) {
-    router.replace('/login?redirect=/profile')
+    router.replace({
+      path: '/login',
+      query: {
+        redirect: route.fullPath
+      }
+    })
+
     return
   }
+
+  isLoading.value = true
+  errorMessage.value = ''
 
   try {
     const response = await fetch(
@@ -84,7 +83,10 @@ const loadProfile = async () => {
       }
     )
 
-    if (response.status === 401 || response.status === 403) {
+    if (
+      response.status === 401 ||
+      response.status === 403
+    ) {
       handleLogout()
       return
     }
@@ -101,8 +103,6 @@ const loadProfile = async () => {
     name.value = data.user.name
     phone.value = data.user.phone || ''
 
-    loadOrders()
-
   } catch (error) {
     errorMessage.value = error.message
   } finally {
@@ -110,19 +110,23 @@ const loadProfile = async () => {
   }
 }
 
+// EDIT PROFILE
 const editProfile = () => {
   isEditing.value = true
   successMessage.value = ''
   errorMessage.value = ''
 }
 
+// CANCEL EDIT PROFILE
 const cancelEdit = () => {
   name.value = user.value.name
   phone.value = user.value.phone || ''
+
   isEditing.value = false
   errorMessage.value = ''
 }
 
+// SAVE CUSTOMER PROFILE
 const saveProfile = async () => {
   if (!isEditing.value || isSaving.value) return
 
@@ -140,7 +144,8 @@ const saveProfile = async () => {
   }
 
   if (!/^[0-9+\s()-]{0,20}$/.test(phone.value)) {
-    errorMessage.value = 'Please enter a valid phone number.'
+    errorMessage.value =
+      'Please enter a valid phone number.'
     return
   }
 
@@ -151,10 +156,12 @@ const saveProfile = async () => {
       `${API_URL}/api/auth/profile`,
       {
         method: 'PUT',
+
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${getToken()}`
         },
+
         body: JSON.stringify({
           name: name.value.trim(),
           phone: phone.value.trim()
@@ -162,12 +169,16 @@ const saveProfile = async () => {
       }
     )
 
-    if (response.status === 401 || response.status === 403) {
+    if (
+      response.status === 401 ||
+      response.status === 403
+    ) {
       handleLogout()
       return
     }
 
-    const data = await response.json().catch(() => ({}))
+    const data = await response.json()
+      .catch(() => ({}))
 
     if (!response.ok) {
       throw new Error(
@@ -179,19 +190,24 @@ const saveProfile = async () => {
     name.value = data.user.name
     phone.value = data.user.phone || ''
 
-    const storage = localStorage.getItem('caterease_token')
-      ? localStorage
-      : sessionStorage
+    const storage =
+      localStorage.getItem('caterease_token')
+        ? localStorage
+        : sessionStorage
 
     storage.setItem(
       'caterease_user',
       JSON.stringify(data.user)
     )
 
-    window.dispatchEvent(new Event('storage'))
+    window.dispatchEvent(
+      new Event('storage')
+    )
 
     isEditing.value = false
-    successMessage.value = 'Profile updated successfully!'
+
+    successMessage.value =
+      'Profile updated successfully!'
 
   } catch (error) {
     errorMessage.value = error.message
@@ -200,13 +216,38 @@ const saveProfile = async () => {
   }
 }
 
-const showOrders = () => {
-  activeTab.value = 'orders'
-  loadOrders()
+// SHOW CUSTOMER PROFILE
+const showProfile = () => {
+  activeTab.value = 'profile'
+
+  router.replace({
+    path: '/profile',
+    query: {}
+  })
 }
 
-const formatPrice = price =>
-  'Rp ' + Number(price).toLocaleString('id-ID')
+// SHOW ORDER HISTORY
+const showOrders = () => {
+  activeTab.value = 'orders'
+
+  router.replace({
+    path: '/profile',
+    query: {
+      tab: 'orders'
+    }
+  })
+}
+
+// WATCH ACTIVE TAB
+watch(
+  () => route.query.tab,
+  tab => {
+    activeTab.value =
+      tab === 'orders'
+        ? 'orders'
+        : 'profile'
+  }
+)
 
 onMounted(loadProfile)
 </script>
@@ -241,7 +282,18 @@ onMounted(loadProfile)
         v-else-if="!user"
         class="bg-red-50 text-red-600 p-4 rounded-xl"
       >
-        {{ errorMessage }}
+        <p>
+          {{ errorMessage || 'Unable to load profile.' }}
+        </p>
+
+        <button
+          type="button"
+          @click="loadProfile"
+          class="mt-3 px-4 py-2 rounded-lg
+                 bg-[#a34e25] text-white"
+        >
+          Try Again
+        </button>
       </div>
 
       <!-- MAIN CONTENT -->
@@ -266,7 +318,10 @@ onMounted(loadProfile)
               {{ initials }}
             </div>
 
-            <h2 class="text-xl font-bold text-[#39251b] mt-4 break-all">
+            <h2
+              class="text-xl font-bold text-[#39251b]
+                     mt-4 break-all"
+            >
               {{ user.name }}
             </h2>
 
@@ -276,11 +331,15 @@ onMounted(loadProfile)
 
           </div>
 
-          <div class="border-t border-gray-100 mt-6 pt-6 space-y-3">
+          <div
+            class="border-t border-gray-100
+                   mt-6 pt-6 space-y-3"
+          >
 
             <!-- MY PROFILE -->
             <button
-              @click="activeTab = 'profile'"
+              type="button"
+              @click="showProfile"
               :class="activeTab === 'profile'
                 ? 'bg-orange-50 text-[#a34e25] font-semibold'
                 : 'text-gray-600'"
@@ -310,6 +369,7 @@ onMounted(loadProfile)
 
             <!-- ORDER HISTORY -->
             <button
+              type="button"
               @click="showOrders"
               :class="activeTab === 'orders'
                 ? 'bg-orange-50 text-[#a34e25] font-semibold'
@@ -367,6 +427,7 @@ onMounted(loadProfile)
 
             <!-- LOGOUT -->
             <button
+              type="button"
               @click="handleLogout"
               class="w-full flex items-center gap-3
                      text-left px-4 py-3 rounded-xl
@@ -405,7 +466,10 @@ onMounted(loadProfile)
                  p-6 sm:p-8"
         >
 
-          <div class="flex flex-wrap items-center justify-between gap-4">
+          <div
+            class="flex flex-wrap items-center
+                   justify-between gap-4"
+          >
 
             <h2 class="text-xl font-bold text-[#39251b]">
               Personal Information
@@ -413,6 +477,7 @@ onMounted(loadProfile)
 
             <button
               v-if="!isEditing"
+              type="button"
               @click="editProfile"
               class="border border-[#a34e25]
                      text-[#a34e25] px-5 py-2
@@ -438,7 +503,8 @@ onMounted(loadProfile)
 
               <label
                 for="profile-name"
-                class="block text-sm font-semibold text-gray-700 mb-2"
+                class="block text-sm font-semibold
+                       text-gray-700 mb-2"
               >
                 Full Name
               </label>
@@ -463,7 +529,8 @@ onMounted(loadProfile)
 
               <label
                 for="profile-email"
-                class="block text-sm font-semibold text-gray-700 mb-2"
+                class="block text-sm font-semibold
+                       text-gray-700 mb-2"
               >
                 Email Address
               </label>
@@ -492,7 +559,8 @@ onMounted(loadProfile)
 
               <label
                 for="profile-phone"
-                class="block text-sm font-semibold text-gray-700 mb-2"
+                class="block text-sm font-semibold
+                       text-gray-700 mb-2"
               >
                 Phone Number
               </label>
@@ -516,7 +584,10 @@ onMounted(loadProfile)
             <!-- ACCOUNT STATUS -->
             <div>
 
-              <p class="block text-sm font-semibold text-gray-700 mb-2">
+              <p
+                class="block text-sm font-semibold
+                       text-gray-700 mb-2"
+              >
                 Account Status
               </p>
 
@@ -533,7 +604,9 @@ onMounted(loadProfile)
             <!-- SUCCESS MESSAGE -->
             <div
               v-if="successMessage"
-              class="bg-green-50 text-green-700 p-3 rounded-xl"
+              role="status"
+              class="bg-green-50 text-green-700
+                     p-3 rounded-xl"
             >
               {{ successMessage }}
             </div>
@@ -541,7 +614,9 @@ onMounted(loadProfile)
             <!-- ERROR MESSAGE -->
             <div
               v-if="errorMessage"
-              class="bg-red-50 text-red-600 p-3 rounded-xl"
+              role="alert"
+              class="bg-red-50 text-red-600
+                     p-3 rounded-xl"
             >
               {{ errorMessage }}
             </div>
@@ -581,169 +656,16 @@ onMounted(loadProfile)
 
         </section>
 
-        <!-- ORDER HISTORY -->
+        <!-- ORDER HISTORY - SC-78 -->
         <section
           v-else
-          class="md:col-span-2 bg-white rounded-2xl
-                 shadow-sm border border-orange-100
+          class="md:col-span-2 min-w-0 bg-white
+                 rounded-2xl shadow-sm
+                 border border-orange-100
                  p-6 sm:p-8"
         >
 
-          <div class="flex items-center justify-between gap-3">
-
-            <h2 class="text-xl font-bold text-[#39251b]">
-              Order History
-            </h2>
-
-            <span class="text-sm text-gray-500">
-              {{ orders.length }} Orders
-            </span>
-
-          </div>
-
-          <p class="text-sm text-gray-500 mt-2 mb-6">
-            View your previous demo catering orders on this device.
-          </p>
-
-          <!-- EMPTY ORDERS -->
-          <div
-            v-if="orders.length === 0"
-            class="text-center py-12"
-          >
-
-            <div
-              class="w-20 h-20 mx-auto rounded-full
-                     bg-orange-50 flex items-center
-                     justify-center mb-5"
-            >
-
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                class="w-10 h-10 text-[#a34e25]"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                stroke-width="1.5"
-              >
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  d="M9 5H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V7a2 2 0 00-2-2h-3M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2M8 12h8M8 16h8"
-                />
-              </svg>
-
-            </div>
-
-            <p class="text-lg font-semibold text-gray-600">
-              No orders yet
-            </p>
-
-            <p class="text-sm text-gray-400 mt-2">
-              Your catering orders will appear here.
-            </p>
-
-            <RouterLink
-              to="/packages"
-              class="inline-block mt-6 bg-[#a34e25]
-                     text-white px-6 py-3 rounded-xl
-                     hover:bg-[#803b1b]"
-            >
-              Explore Packages
-            </RouterLink>
-
-          </div>
-
-          <!-- ORDER LIST -->
-          <div
-            v-else
-            class="space-y-4"
-          >
-
-            <div
-              v-for="order in orders"
-              :key="order.id"
-              class="border border-orange-100 rounded-xl p-5"
-            >
-
-              <div class="flex flex-wrap justify-between items-center gap-3">
-
-                <div>
-
-                  <p class="text-xs text-gray-500">
-                    {{ order.id }}
-                  </p>
-
-                  <h3 class="font-bold text-[#39251b] mt-1">
-                    {{ order.package }}
-                  </h3>
-
-                </div>
-
-                <span
-                  class="bg-orange-50 text-[#a34e25]
-                         text-xs font-semibold px-3 py-2
-                         rounded-full"
-                >
-                  {{ order.status }}
-                </span>
-
-              </div>
-
-              <div class="grid grid-cols-2 gap-4 mt-5 text-sm">
-
-                <div>
-
-                  <p class="text-gray-500">
-                    Quantity
-                  </p>
-
-                  <p class="font-semibold">
-                    {{ order.quantity }} portions
-                  </p>
-
-                </div>
-
-                <div>
-
-                  <p class="text-gray-500">
-                    Event Date
-                  </p>
-
-                  <p class="font-semibold">
-                    {{ order.eventDate }}
-                  </p>
-
-                </div>
-
-                <div class="col-span-2">
-
-                  <p class="text-gray-500">
-                    Delivery Address
-                  </p>
-
-                  <p class="font-semibold break-words">
-                    {{ order.address }}
-                  </p>
-
-                </div>
-
-              </div>
-
-              <div class="border-t border-gray-100 mt-4 pt-4 flex justify-between">
-
-                <span class="text-gray-500">
-                  Total
-                </span>
-
-                <span class="font-bold text-[#a34e25]">
-                  {{ formatPrice(order.total) }}
-                </span>
-
-              </div>
-
-            </div>
-
-          </div>
+          <OrderHistory />
 
         </section>
 
