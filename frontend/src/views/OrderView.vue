@@ -5,6 +5,13 @@ import { useRoute } from 'vue-router'
 
 const route = useRoute()
 
+// BACKEND API
+const API_URL = (
+  import.meta.env.VITE_API_URL ||
+  'https://caterease-backend.vercel.app'
+).replace(/\/+$/, '')
+
+// CATERING PACKAGES
 const packages = [
   {
     id: '1',
@@ -29,23 +36,32 @@ const packages = [
   }
 ]
 
+// SELECT PACKAGE
 const selectedPackage = computed(() =>
-  packages.find(item => item.id === route.params.id)
+  packages.find(item => item.id === String(route.params.id))
 )
 
-let user = {}
-
-try {
-  user = JSON.parse(
-    localStorage.getItem('caterease_user') ||
-    sessionStorage.getItem('caterease_user') ||
-    '{}'
-  ) || {}
-} catch {
-  user = {}
+// GET LOGGED-IN USER
+const getStoredUser = () => {
+  try {
+    return JSON.parse(
+      localStorage.getItem('caterease_user') ||
+      sessionStorage.getItem('caterease_user') ||
+      '{}'
+    ) || {}
+  } catch (error) {
+    console.error('Unable to read user data:', error)
+    return {}
+  }
 }
 
-const fullName = ref(user.name || '')
+const user = getStoredUser()
+
+// FORM DATA
+const fullName = ref(
+  user.name || user.full_name || user.customer_name || ''
+)
+
 const email = ref(user.email || '')
 const phone = ref(user.phone || '')
 const eventDate = ref('')
@@ -53,10 +69,21 @@ const quantity = ref(20)
 const address = ref('')
 const notes = ref('')
 
+// ORDER STATE
 const success = ref(false)
 const orderId = ref('')
 const errorMessage = ref('')
+const isSubmitting = ref(false)
 
+// GET AUTH TOKEN
+const getToken = () => {
+  return (
+    localStorage.getItem('caterease_token') ||
+    sessionStorage.getItem('caterease_token')
+  )
+}
+
+// TODAY DATE
 const now = new Date()
 
 const today = [
@@ -65,30 +92,45 @@ const today = [
   String(now.getDate()).padStart(2, '0')
 ].join('-')
 
+// TOTAL PRICE
 const totalPrice = computed(() =>
-  (selectedPackage.value?.price || 0) * quantity.value
+  (selectedPackage.value?.price || 0) *
+  Number(quantity.value || 0)
 )
 
-const formatPrice = (price) => {
-  return 'Rp ' + Number(price).toLocaleString('id-ID')
+// FORMAT PRICE
+const formatPrice = price => {
+  return 'Rp ' + Number(price || 0).toLocaleString('id-ID')
 }
 
+// INCREASE QUANTITY
 const increaseQuantity = () => {
-  quantity.value = Math.max(1, Number(quantity.value) || 0) + 1
+  quantity.value =
+    Math.max(1, Number(quantity.value) || 0) + 1
 }
 
+// DECREASE QUANTITY
 const decreaseQuantity = () => {
-  quantity.value = Math.max(1, (Number(quantity.value) || 1) - 1)
+  quantity.value =
+    Math.max(1, Number(quantity.value) - 1)
 }
 
-const confirmOrder = () => {
+// SUBMIT ORDER TO BACKEND
+const confirmOrder = async () => {
+  if (isSubmitting.value) return
+
   errorMessage.value = ''
 
-  if (user.id == null) {
-    errorMessage.value = 'Please sign in again before placing an order.'
+  // CHECK TOKEN
+  const token = getToken()
+
+  if (!token) {
+    errorMessage.value =
+      'Your login session was not found. Please login again.'
     return
   }
 
+  // CHECK REQUIRED FIELDS
   if (
     !fullName.value.trim() ||
     !email.value.trim() ||
@@ -96,67 +138,104 @@ const confirmOrder = () => {
     !eventDate.value ||
     !address.value.trim()
   ) {
-    errorMessage.value = 'Please complete all required fields.'
+    errorMessage.value =
+      'Please complete all required fields.'
     return
   }
 
+  // CHECK QUANTITY
   if (
-    !Number.isInteger(quantity.value) ||
-    quantity.value < 1
+    !Number.isInteger(Number(quantity.value)) ||
+    Number(quantity.value) < 1
   ) {
-    errorMessage.value = 'Please enter a valid quantity.'
+    errorMessage.value =
+      'Please enter a valid quantity.'
     return
   }
 
+  // CHECK EVENT DATE
   if (eventDate.value < today) {
-    errorMessage.value = 'Please select a valid event date.'
+    errorMessage.value =
+      'Please select a valid event date.'
     return
   }
 
+  // CHECK PACKAGE
   if (!selectedPackage.value) {
-    errorMessage.value = 'Invalid catering package.'
+    errorMessage.value =
+      'Invalid catering package.'
     return
   }
 
-  orderId.value = 'CE-' + Date.now()
-
-  const order = {
-    id: orderId.value,
-    customerId: user.id,
-    customer: fullName.value,
-    email: email.value,
-    phone: phone.value,
-    package: selectedPackage.value.name,
-    price: selectedPackage.value.price,
-    quantity: quantity.value,
-    total: totalPrice.value,
-    eventDate: eventDate.value,
-    address: address.value,
-    notes: notes.value,
-    status: 'Pending (Demo)',
-    createdAt: new Date().toISOString()
-  }
+  isSubmitting.value = true
 
   try {
-    const orders = JSON.parse(
-      localStorage.getItem('caterease_orders') || '[]'
+    // DATA SENT TO BACKEND
+    const orderData = {
+      customer: fullName.value.trim(),
+      email: email.value.trim(),
+      phone: phone.value.trim(),
+      package: selectedPackage.value.name,
+      quantity: Number(quantity.value),
+      eventDate: eventDate.value,
+      address: address.value.trim(),
+      notes: notes.value.trim()
+    }
+
+    console.log('Sending order:', orderData)
+
+    // POST ORDER
+    const response = await fetch(
+      `${API_URL}/api/orders`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(orderData)
+      }
     )
 
-    orders.push(order)
+    const data = await response.json().catch(() => ({}))
 
-    localStorage.setItem(
-      'caterease_orders',
-      JSON.stringify(orders)
-    )
+    console.log('Order response:', data)
 
+    // CHECK RESPONSE
+    if (!response.ok) {
+      throw new Error(
+        data.message ||
+        `Failed to submit order. Status: ${response.status}`
+      )
+    }
+
+    if (!data.order) {
+      throw new Error(
+        'The server did not return the saved order.'
+      )
+    }
+
+    // SAVE ORDER NUMBER FROM DATABASE RESPONSE
+    orderId.value =
+      data.order.order_code || data.order.id
+
+    // SHOW SUCCESS PAGE
     success.value = true
 
     window.scrollTo({
       top: 0,
       behavior: 'smooth'
     })
-  } catch {
-    errorMessage.value = 'Unable to save your order.'
+
+  } catch (error) {
+    console.error('Submit order error:', error)
+
+    errorMessage.value =
+      error.message ||
+      'Unable to save your order. Please try again.'
+
+  } finally {
+    isSubmitting.value = false
   }
 }
 </script>
@@ -167,8 +246,10 @@ const confirmOrder = () => {
     <div class="max-w-7xl mx-auto px-6 lg:px-10">
 
       <!-- INVALID PACKAGE -->
-      <div v-if="!selectedPackage" class="text-center py-20">
-
+      <div
+        v-if="!selectedPackage"
+        class="text-center py-20"
+      >
         <h1 class="text-3xl font-bold text-[#38252c]">
           Package Not Found
         </h1>
@@ -179,7 +260,6 @@ const confirmOrder = () => {
         >
           Back to Packages
         </RouterLink>
-
       </div>
 
       <!-- SUCCESS PAGE -->
@@ -204,7 +284,7 @@ const confirmOrder = () => {
 
         <p class="text-[#756a6c] mt-4">
           Thank you for choosing CaterEase.
-          Your demo order has been saved.
+          Your order has been saved successfully.
         </p>
 
         <div class="bg-[#fff5ec] rounded-2xl p-6 my-6">
@@ -571,16 +651,18 @@ const confirmOrder = () => {
             <button
               type="submit"
               form="order-form"
+              :disabled="isSubmitting"
               class="w-full mt-6 bg-[#74243d]
                      text-white py-4 rounded-xl
                      font-semibold hover:bg-[#55182d]
-                     transition-all cursor-pointer"
+                     transition-all cursor-pointer
+                     disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              Confirm Order
+              {{ isSubmitting ? 'Submitting...' : 'Confirm Order' }}
             </button>
 
             <p class="text-xs text-gray-400 text-center mt-4">
-              This is a demo order. No payment is required.
+              Your order will be saved to your account.
             </p>
 
           </aside>
